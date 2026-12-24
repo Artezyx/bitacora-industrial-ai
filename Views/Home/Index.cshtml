@@ -1,0 +1,38 @@
+@model Desk
+@inject Gateway G
+@{var op=User.IsInRole("Operador");}
+<small>Centro de conocimiento / Planta 01</small><h1>Asistencia de operaciones</h1>
+@if(op){
+<section><form asp-action="Ask" method="post">
+<label>¿Qué necesitas resolver?<textarea name="question" rows="3" maxlength="400" placeholder="¿Qué hago si el ERP muestra un pedido duplicado?" required></textarea></label>
+<button>Consultar manuales</button></form></section>
+}
+<section><details><summary>Biblioteca de procedimientos (@Model.Guides.Count)</summary>
+@foreach(var g in Model.Guides){<h3>@g.Id · @g.Title</h3><small>@g.Area</small><p>@g.Body</p>}</details>
+@if(!op){
+<details><summary>Publicar procedimiento</summary>
+<form asp-action="Publish" method="post">
+<label>Código y título<input name="title" maxlength="90" required></label>
+<label>Área responsable<input name="area" maxlength="45" required></label>
+<label>Procedimiento<textarea name="body" minlength="25" maxlength="1600" required></textarea></label><button>Publicar</button>
+</form></details>}</section>
+<div class="line"><h2>Consultas e incidencias</h2><form method="get" action="/">
+<select name="state" aria-label="Estado"><option value="">Todos los estados</option>
+@foreach(var state in Enum.GetNames<Phase>()){<option selected="@(Context.Request.Query["state"]==state)">@state</option>}</select>
+<button class="alt">Filtrar</button></form></div>
+@if(!Model.Cases.Any()){<p>No hay registros para esta vista.</p>}
+@foreach(var c in Model.Cases){
+<article><div class="line"><h3>#@c.Id · @c.Area</h3><b>@c.State</b></div>
+<p>@c.Question</p><small>@c.Method</small><p>@c.Answer</p>
+@if(c.Sources!=null){<p>Fuente · @c.Sources</p>}
+@if(c.Resolution!=null){<p>Resolución · @c.Resolution</p>}
+@if(op && c.State==Phase.Consulta){
+<form asp-action="Open" asp-route-id="@c.Id" method="post"><button>Abrir incidencia</button></form>}
+@if(!op && c.State==Phase.Abierta){
+<form asp-action="Assign" asp-route-id="@c.Id" method="post"><button>Asignar a @c.Area</button></form>}
+@if(c.Delivered){<p>Aviso aceptado por el conector</p>}
+@if(!op && c.State==Phase.Asignada){
+@if(G.Connected && !c.Delivered){
+<form asp-action="Notify" asp-route-id="@c.Id" method="post"><button>Notificar al área</button></form>}
+<form class="line" asp-action="Close" asp-route-id="@c.Id" method="post"><input name="resolution" required maxlength="400" placeholder="Resolución"><button>Cerrar incidencia</button></form>}
+</article>}
